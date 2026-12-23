@@ -1,99 +1,53 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Neon Co-op: Spark Pulse</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Neon Co-op: Spark Pulse</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div id="app" class="app">
+    <canvas id="gameCanvas" class="game-canvas" aria-label="Поле игры Spark Pulse"></canvas>
 
-<div id="app">
-    <div id="game-wrapper">
-        <!-- Верхняя панель (HUD) -->
-        <div id="hud">
-            <div class="hud-left">
-                <div class="stat">СЧЁТ <span id="score">0</span></div>
-                <div class="stat combo">КОМБО <span id="combo">x1</span></div>
-            </div>
-            <div class="hud-center">
-                <div class="pulse-bar-wrap" title="Импульс (Пробел / кнопка ⚡)">
-                    <div id="pulse-fill"></div>
-                </div>
-            </div>
-            <div class="hud-right">
-                <div class="stat hp">ЩИТ <span id="hp">3</span></div>
-                <button id="sound-btn" class="icon-btn" title="Звук">🔊</button>
-                <button id="pause-btn" class="icon-btn" title="Пауза">⏸</button>
-            </div>
+    <!-- Меню -->
+    <section id="menuOverlay" class="overlay is-active" aria-label="Главное меню">
+      <div class="neon-card">
+        <p class="edition">CO-OP EDITION</p>
+        <h1 class="title">SPARK PULSE</h1>
+        <p class="subtitle">
+          Два ядра — один энергетический луч.<br />
+          Разрезайте врагов, собирайте искры и активируйте ИМПУЛЬС!
+        </p>
+        <div class="record">РЕКОРД: <span id="recordValue">0</span></div>
+
+        <div class="menu-actions">
+          <button id="btnHost" type="button" class="btn btn-cyan">СОЗДАТЬ (НОУТБУК)</button>
+          <button id="btnJoin" type="button" class="btn btn-pink">ВОЙТИ (ТЕЛЕФОН)</button>
+          <button id="btnSolo" type="button" class="btn btn-yellow btn-wide">ОДИНОЧНЫЙ ТЕСТ</button>
         </div>
+      </div>
+    </section>
 
-        <!-- Игровое поле -->
-        <canvas id="canvas"></canvas>
+    <!-- Игровой HUD -->
+    <header id="hud" class="hud" aria-hidden="true">
+      <div class="hud-pill">РЕЖИМ: <span id="modeLabel">СОЛО</span></div>
+      <div class="hud-pill">СЧЁТ: <span id="scoreValue">0</span></div>
+      <button id="btnMenu" type="button" class="hud-btn">МЕНЮ</button>
+    </header>
 
-        <!-- Кнопка импульса для телефона и мыши -->
-        <button id="pulse-btn" class="hidden" title="Разряд импульса">⚡</button>
-
-        <!-- Главное меню -->
-        <div id="menu-screen" class="overlay">
-            <div class="logo-sub">CO-OP EDITION</div>
-            <h1>SPARK PULSE</h1>
-            <p class="desc">
-                Два ядра — один энергетический луч.<br>
-                Разрезайте врагов, собирайте искры и активируйте <b>ИМПУЛЬС</b>!
-            </p>
-            <div class="best-badge">РЕКОРД: <span id="best-score">0</span></div>
-            <div class="btn-group">
-                <button class="btn cyan" id="host-btn">СОЗДАТЬ (НОУТБУК)</button>
-                <button class="btn pink" id="join-open-btn">ВОЙТИ (ТЕЛЕФОН)</button>
-            </div>
-            <button class="btn yellow small" id="solo-btn">ОДИНОЧНЫЙ ТЕСТ</button>
-        </div>
-
-        <!-- Экран ожидания хоста -->
-        <div id="host-screen" class="overlay hidden">
-            <h2>КОМНАТА СОЗДАНА</h2>
-            <p class="desc">Девушка на телефоне жмёт «ВОЙТИ» и вводит этот код:</p>
-            <div id="room-code-display">----</div>
-            <div id="status-text" class="status">Подключение к сети...</div>
-            <button class="btn ghost small" id="back-from-host">НАЗАД</button>
-        </div>
-
-        <!-- Экран подключения клиента -->
-        <div id="join-screen" class="overlay hidden">
-            <h2 class="pink-text">ПОДКЛЮЧЕНИЕ</h2>
-            <p class="desc">Введи 4-значный код с экрана ноутбука:</p>
-            <div class="join-row">
-                <input type="text" id="code-input" maxlength="4" placeholder="КОД" autocomplete="off">
-                <button class="btn pink" id="connect-btn">ВОЙТИ</button>
-            </div>
-            <div id="join-status" class="status yellow-text"></div>
-            <button class="btn ghost small" id="back-from-join">НАЗАД</button>
-        </div>
-
-        <!-- Пауза -->
-        <div id="pause-screen" class="overlay hidden">
-            <h2>ПАУЗА</h2>
-            <div class="btn-group">
-                <button class="btn cyan" id="resume-btn">ПРОДОЛЖИТЬ</button>
-                <button class="btn ghost" id="menu-from-pause">В МЕНЮ</button>
-            </div>
-        </div>
-
-        <!-- Game Over -->
-        <div id="gameover-screen" class="overlay hidden">
-            <h2 class="pink-text">РАЗРЯД СИСТЕМЫ</h2>
-            <div id="final-score" class="final-score">СЧЁТ: 0</div>
-            <div class="best-badge">РЕКОРД: <span id="final-best">0</span></div>
-            <div class="btn-group">
-                <button class="btn cyan" id="restart-btn">ЕЩЁ РАЗ</button>
-                <button class="btn ghost" id="menu-from-over">В МЕНЮ</button>
-            </div>
-        </div>
+    <!-- Сенсорное управление для телефона -->
+    <div id="touchControls" class="touch-controls" aria-hidden="true">
+      <div class="touch-pad" id="movePad">
+        <button type="button" class="pad-btn pad-up" data-dir="up" aria-label="Вверх">▲</button>
+        <button type="button" class="pad-btn pad-left" data-dir="left" aria-label="Влево">◀</button>
+        <button type="button" class="pad-btn pad-right" data-dir="right" aria-label="Вправо">▶</button>
+        <button type="button" class="pad-btn pad-down" data-dir="down" aria-label="Вниз">▼</button>
+      </div>
+      <button id="btnPulse" type="button" class="pulse-btn">ИМПУЛЬС</button>
     </div>
-</div>
+  </div>
 
-<script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
