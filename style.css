@@ -1,261 +1,287 @@
-(() => {
-  const canvas = document.getElementById("gameCanvas");
-  const ctx = canvas.getContext("2d");
+:root {
+  --bg: #05060c;
+  --panel: rgba(11, 14, 28, 0.92);
+  --cyan: #22e6ff;
+  --pink: #ff2e93;
+  --yellow: #ffd426;
+  --text: #eef4ff;
+  --muted: #b9c5df;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
 
-  const menuOverlay = document.getElementById("menuOverlay");
-  const hud = document.getElementById("hud");
-  const touchControls = document.getElementById("touchControls");
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-  const recordEl = document.getElementById("recordValue");
-  const scoreEl = document.getElementById("scoreValue");
-  const modeEl = document.getElementById("modeLabel");
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
 
-  const btnHost = document.getElementById("btnHost");
-  const btnJoin = document.getElementById("btnJoin");
-  const btnSolo = document.getElementById("btnSolo");
-  const btnMenu = document.getElementById("btnMenu");
-  const btnPulse = document.getElementById("btnPulse");
+.app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 25% 20%, rgba(34, 230, 255, 0.14), transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(255, 46, 147, 0.14), transparent 45%),
+    var(--bg);
+}
 
-  const RECORD_KEY = "spark_pulse_record_v1";
-  let record = Number(localStorage.getItem(RECORD_KEY) || 0);
-  recordEl.textContent = String(record);
+.game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
 
-  let viewW = window.innerWidth;
-  let viewH = window.innerHeight;
-  let running = false;
-  let mode = "СОЛО";
-  let score = 0;
-  let pulseTimer = 0;
+/* Оверлей меню */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(12px + var(--safe-top))
+    calc(12px + var(--safe-right))
+    calc(12px + var(--safe-bottom))
+    calc(12px + var(--safe-left));
+  background: rgba(4, 6, 12, 0.72);
+  backdrop-filter: blur(6px);
+}
 
-  const keys = { up: false, down: false, left: false, right: false };
-  const player = { x: 0, y: 0, r: 16, speed: 260 };
-  const partner = { x: 0, y: 0, r: 14 };
-  const sparks = [];
+.overlay.is-active {
+  display: flex;
+}
 
-  function isTouchDevice() {
-    return window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+.neon-card {
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(18px, 4vw, 42px) clamp(16px, 4.5vw, 44px);
+  border-radius: 24px;
+  background: var(--panel);
+  border: 1.5px solid rgba(34, 230, 255, 0.55);
+  box-shadow:
+    0 0 22px rgba(34, 230, 255, 0.25),
+    inset 0 0 24px rgba(255, 46, 147, 0.12);
+  text-align: center;
+}
+
+.edition {
+  margin: 0 0 6px;
+  font-size: clamp(11px, 2vw, 14px);
+  letter-spacing: 0.24em;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(28px, 7.5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 18px rgba(34, 230, 255, 0.55);
+}
+
+.subtitle {
+  margin: clamp(10px, 2vw, 18px) auto 0;
+  max-width: 560px;
+  font-size: clamp(13px, 3.3vw, 18px);
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.record {
+  margin: clamp(12px, 2.2vw, 22px) 0 clamp(14px, 2.6vw, 26px);
+  font-size: clamp(14px, 3.6vw, 20px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--yellow);
+}
+
+/* Кнопки меню: сетка на ПК, компактный столбик на телефоне */
+.menu-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 16px);
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.btn {
+  appearance: none;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  padding: clamp(11px, 2.2vh, 16px) clamp(14px, 3vw, 24px);
+  min-height: 46px;
+  background: rgba(10, 14, 28, 0.85);
+  font-size: clamp(12px, 3.2vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-cyan {
+  color: var(--cyan);
+  box-shadow: 0 0 14px rgba(34, 230, 255, 0.35);
+}
+
+.btn-pink {
+  color: var(--pink);
+  box-shadow: 0 0 14px rgba(255, 46, 147, 0.35);
+}
+
+.btn-yellow {
+  color: var(--yellow);
+  box-shadow: 0 0 14px rgba(255, 212, 38, 0.35);
+}
+
+.btn-wide {
+  grid-column: 1 / -1;
+  justify-self: center;
+  min-width: min(320px, 100%);
+}
+
+/* HUD */
+.hud {
+  position: fixed;
+  top: calc(10px + var(--safe-top));
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
+  z-index: 10;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud.is-visible {
+  display: flex;
+}
+
+.hud-pill,
+.hud-btn {
+  pointer-events: auto;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(10, 14, 28, 0.82);
+  border: 1px solid rgba(34, 230, 255, 0.45);
+  color: var(--text);
+}
+
+.hud-btn {
+  cursor: pointer;
+}
+
+/* Сенсорное управление */
+.touch-controls {
+  position: fixed;
+  left: calc(12px + var(--safe-left));
+  right: calc(12px + var(--safe-right));
+  bottom: calc(12px + var(--safe-bottom));
+  z-index: 10;
+  display: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.touch-controls.is-visible {
+  display: flex;
+}
+
+.touch-pad {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  pointer-events: auto;
+}
+
+.pad-btn {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(34, 230, 255, 0.6);
+  background: rgba(12, 18, 36, 0.85);
+  color: var(--cyan);
+  font-size: 14px;
+  touch-action: none;
+}
+
+.pad-up { top: 0; left: 44px; }
+.pad-down { bottom: 0; left: 44px; }
+.pad-left { top: 44px; left: 0; }
+.pad-right { top: 44px; right: 0; }
+
+.pulse-btn {
+  pointer-events: auto;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  border: 2px solid var(--pink);
+  background: rgba(255, 46, 147, 0.18);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 18px rgba(255, 46, 147, 0.45);
+  touch-action: none;
+}
+
+/* Мобильный портрет */
+@media (max-width: 640px) {
+  .neon-card {
+    border-radius: 20px;
+    padding: 18px 16px;
   }
 
-  function resizeCanvas() {
-    const vv = window.visualViewport;
-    viewW = Math.round(vv ? vv.width : window.innerWidth);
-    viewH = Math.round(vv ? vv.height : window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    canvas.width = Math.round(viewW * dpr);
-    canvas.height = Math.round(viewH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    if (!player.x && !player.y) {
-      player.x = viewW * 0.42;
-      player.y = viewH * 0.5;
-    } else {
-      player.x = Math.min(Math.max(player.r + 12, player.x), viewW - player.r - 12);
-      player.y = Math.min(Math.max(player.r + 12, player.y), viewH - player.r - 12);
-    }
+  .menu-actions {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 
-  function spawnSparks(count = 10) {
-    sparks.length = 0;
-    const pad = 48;
-    for (let i = 0; i < count; i++) {
-      sparks.push({
-        x: pad + Math.random() * Math.max(40, viewW - pad * 2),
-        y: pad + Math.random() * Math.max(40, viewH - pad * 2),
-        r: 7
-      });
-    }
+  .btn-wide {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Короткие экраны (например, ландшафт на телефоне) */
+@media (max-height: 520px) {
+  .subtitle {
+    display: none;
   }
 
-  function startGame(nextMode) {
-    mode = nextMode;
-    score = 0;
-    scoreEl.textContent = "0";
-    modeEl.textContent = mode;
-    running = true;
-
-    resizeCanvas();
-    player.x = viewW * 0.45;
-    player.y = viewH * 0.52;
-    spawnSparks(12);
-
-    menuOverlay.classList.remove("is-active");
-    hud.classList.add("is-visible");
-    touchControls.classList.toggle("is-visible", isTouchDevice());
+  .neon-card {
+    padding: 14px 18px;
   }
-
-  function openMenu() {
-    running = false;
-    menuOverlay.classList.add("is-active");
-    hud.classList.remove("is-visible");
-    touchControls.classList.remove("is-visible");
-  }
-
-  function triggerPulse() {
-    if (!running) return;
-    pulseTimer = 0.35;
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const dx = sparks[i].x - player.x;
-      const dy = sparks[i].y - player.y;
-      if (Math.hypot(dx, dy) < 140) {
-        sparks.splice(i, 1);
-        score += 15;
-      }
-    }
-    if (sparks.length < 5) spawnSparks(10);
-    updateRecord();
-  }
-
-  function updateRecord() {
-    if (score > record) {
-      record = score;
-      localStorage.setItem(RECORD_KEY, String(record));
-      recordEl.textContent = String(record);
-    }
-    scoreEl.textContent = String(score);
-  }
-
-  // Клавиатура
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") keys.up = true;
-    if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") keys.down = true;
-    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = true;
-    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = true;
-    if (e.code === "Space") triggerPulse();
-  });
-
-  window.addEventListener("keyup", (e) => {
-    if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") keys.up = false;
-    if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") keys.down = false;
-    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = false;
-    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = false;
-  });
-
-  // Сенсорные кнопки
-  document.querySelectorAll(".pad-btn").forEach((btn) => {
-    const dir = btn.dataset.dir;
-    const onPress = (e) => {
-      e.preventDefault();
-      keys[dir] = true;
-    };
-    const onRelease = (e) => {
-      e.preventDefault();
-      keys[dir] = false;
-    };
-    btn.addEventListener("pointerdown", onPress);
-    btn.addEventListener("pointerup", onRelease);
-    btn.addEventListener("pointercancel", onRelease);
-    btn.addEventListener("pointerleave", onRelease);
-  });
-
-  btnPulse.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    triggerPulse();
-  });
-
-  btnHost.addEventListener("click", () => startGame("КООП · ХОСТ"));
-  btnJoin.addEventListener("click", () => startGame("КООП · ТЕЛЕФОН"));
-  btnSolo.addEventListener("click", () => startGame("СОЛО"));
-  btnMenu.addEventListener("click", openMenu);
-
-  window.addEventListener("resize", resizeCanvas);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", resizeCanvas);
-  }
-
-  let lastTime = performance.now();
-  function loop(now) {
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
-    lastTime = now;
-
-    ctx.clearRect(0, 0, viewW, viewH);
-
-    // Сетка фона
-    ctx.strokeStyle = "rgba(34, 230, 255, 0.08)";
-    ctx.lineWidth = 1;
-    const step = 44;
-    for (let x = 0; x < viewW; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, viewH);
-      ctx.stroke();
-    }
-    for (let y = 0; y < viewH; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(viewW, y);
-      ctx.stroke();
-    }
-
-    if (running) {
-      let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      let my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-      if (mx && my) {
-        mx *= Math.SQRT1_2;
-        my *= Math.SQRT1_2;
-      }
-
-      player.x = Math.min(Math.max(player.r + 12, player.x + mx * player.speed * dt), viewW - player.r - 12);
-      player.y = Math.min(Math.max(player.r + 12, player.y + my * player.speed * dt), viewH - player.r - 12);
-
-      // Второе ядро (напарник/бот для локального теста)
-      const angle = now * 0.0022;
-      partner.x = player.x + Math.cos(angle) * 72;
-      partner.y = player.y + Math.sin(angle) * 72;
-
-      // Луч между ядрами
-      ctx.strokeStyle = "rgba(255, 46, 147, 0.65)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(player.x, player.y);
-      ctx.lineTo(partner.x, partner.y);
-      ctx.stroke();
-
-      // Сбор искр
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i];
-        if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + s.r + 4) {
-          sparks.splice(i, 1);
-          score += 10;
-          updateRecord();
-        }
-      }
-      if (sparks.length === 0) spawnSparks(10);
-
-      // Отрисовка искр
-      ctx.fillStyle = "#ffd426";
-      for (const s of sparks) {
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Импульс
-      if (pulseTimer > 0) {
-        pulseTimer -= dt;
-        const radius = (0.35 - pulseTimer) * 420;
-        ctx.strokeStyle = `rgba(34, 230, 255, ${Math.max(0, pulseTimer / 0.35)})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Ядра
-      ctx.fillStyle = "#22e6ff";
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#ff2e93";
-      ctx.beginPath();
-      ctx.arc(partner.x, partner.y, partner.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    requestAnimationFrame(loop);
-  }
-
-  resizeCanvas();
-  requestAnimationFrame(loop);
-})();
+}
